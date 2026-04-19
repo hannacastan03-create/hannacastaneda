@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTR: Race for Earth</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #0e0e1a;
+    --panel: #12121f;
+    --border: #1e1e3a;
+    --accent: #ff4d00;
+    --accent2: #ffb300;
+    --accent3: #00e5ff;
+    --text: #d0d0e8;
+    --text-dim: #7070a0;
+    --glow: 0 0 20px rgba(255,77,0,0.4);
+    --glow-blue: 0 0 20px rgba(0,229,255,0.3);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.1rem;
+    line-height: 1.7;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Starfield bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 10%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 70% 80%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 40%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 20% 90%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 50%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 15%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 75%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 45%, rgba(255,255,255,0.3) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  /* Header */
+  .site-header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .site-title {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    letter-spacing: 0.15em;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    filter: drop-shadow(0 0 12px rgba(255,100,0,0.5));
+  }
+
+  .site-subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    letter-spacing: 0.3em;
+    margin-top: 0.4rem;
+    text-transform: uppercase;
+  }
+
+  /* Progress bar */
+  #progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 2rem;
+    overflow: hidden;
+  }
+  #progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 0.6s ease;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* Passage card */
+  .passage {
+    display: none;
+    animation: fadeSlide 0.5s ease forwards;
+  }
+  .passage.active {
+    display: block;
+  }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .passage-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .passage-icon {
+    font-size: 2rem;
+    line-height: 1;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 8px rgba(255,180,0,0.5));
+  }
+
+  .passage-meta {
+    flex: 1;
+  }
+
+  .passage-title {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    line-height: 1.3;
+  }
+
+  .passage-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent3);
+    letter-spacing: 0.25em;
+    margin-top: 0.2rem;
+    opacity: 0.8;
+  }
+
+  .passage-body {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px 8px 8px 4px;
+    padding: 1.6rem 1.8rem;
+    margin-bottom: 1.8rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .passage-body::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 60px; height: 60px;
+    background: radial-gradient(circle at top right, rgba(255,77,0,0.08), transparent 70%);
+    pointer-events: none;
+  }
+
+  .passage-body p {
+    margin-bottom: 1em;
+  }
+  .passage-body p:last-child { margin-bottom: 0; }
+
+  .passage-body strong {
+    color: var(--accent2);
+    font-weight: 600;
+  }
+
+  .passage-body em {
+    color: var(--accent3);
+    font-style: italic;
+  }
+
+  /* Moral choice styling */
+  .moral-note {
+    background: rgba(255,77,0,0.06);
+    border: 1px solid rgba(255,77,0,0.25);
+    border-radius: 4px;
+    padding: 0.8rem 1rem;
+    margin: 1rem 0;
+    font-size: 0.92rem;
+    color: #ffb090;
+    font-family: 'Share Tech Mono', monospace;
+    line-height: 1.5;
+  }
+
+  /* Choices */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .choice-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 0.4rem;
+  }
+
+  .choice-btn {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 0.9rem 1.4rem;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+    line-height: 1.4;
+  }
+
+  .choice-btn::before {
+    content: '▶';
+    position: absolute;
+    left: 1rem;
+    color: var(--accent);
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: all 0.2s ease;
+    font-size: 0.7rem;
+  }
+
+  .choice-btn:hover {
+    border-color: var(--accent);
+    background: rgba(255,77,0,0.06);
+    color: #fff;
+    padding-left: 2.2rem;
+    box-shadow: var(--glow);
+  }
+
+  .choice-btn:hover::before {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .choice-btn.moral {
+    border-color: rgba(255,77,0,0.4);
+    background: rgba(255,77,0,0.04);
+  }
+  .choice-btn.moral:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px rgba(255,77,0,0.3);
+  }
+
+  /* Ending cards */
+  .ending-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    text-align: center;
+    margin-top: 1.5rem;
+  }
+
+  .ending-letter {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 10px rgba(255,100,0,0.4));
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+
+  .ending-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.8rem;
+  }
+
+  .ending-desc {
+    font-size: 0.95rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  .restart-btn {
+    display: inline-block;
+    margin-top: 1.5rem;
+    background: transparent;
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    padding: 0.7rem 2rem;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+    text-transform: uppercase;
+  }
+  .restart-btn:hover {
+    background: var(--accent);
+    color: #000;
+    box-shadow: var(--glow);
+  }
+
+  /* Breadcrumb */
+  #breadcrumb {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    margin-bottom: 1.2rem;
+    opacity: 0.7;
+  }
+
+  /* Divider */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 1.5rem 0;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="site-header">
+    <div class="site-title">CTR: RACE FOR EARTH</div>
+    <div class="site-subtitle">A Twine Story &middot; Adventure Mode</div>
+  </header>
+
+  <div id="progress-bar"><div id="progress-fill" style="width:0%"></div></div>
+  <div id="breadcrumb">HUB WORLD &rsaquo; OPENING</div>
+
+  <!-- ═══════════════════════════════════════════ PASSAGES ═══ -->
+
+  <div class="passage active" id="p-start">
+    <div class="passage-header">
+      <div class="passage-icon">🛸</div>
+      <div class="passage-meta">
+        <div class="passage-title">Alien Ultimatum</div>
+        <div class="passage-tag">Hub World &middot; Opening</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>A shadow falls across every racetrack on Earth.</p>
+      <p>The transmission hits every screen, every radio, every phone simultaneously. <strong>Nitros Oxide</strong> — self-proclaimed fastest being in the universe — descends from orbit in his saucer. His voice is calm. That's what makes it terrifying.</p>
+      <p><strong>"Earthlings. Race me. Win — and your planet keeps its atmosphere. Lose — and I turn this mudball into the galaxy's newest parking structure."</strong></p>
+      <p>The world's greatest racers gather at the starting line. Crash. Coco. Cortex. Dingodile. None of them move. They've all raced hard before. But this isn't a trophy. This is <em>everything</em>.</p>
+      <p>Then they look at you. You've run every track in every condition. You know the drift angles before the corners arrive. You've won when it counted before — just never when <em>this much</em> was on the line.</p>
+      <p>Your hand closes around the steering wheel. The engine idles beneath you, steady as a heartbeat. The question isn't whether you'll race Oxide. It's <em>how you'll prepare</em>.</p>
+    </div>
+    <div class="choices">
+      <div class="choice-label">Decide your strategy</div>
+      <button class="choice-btn" onclick="go('p-strategy')">Step forward and decide how you'll face Oxide →</button>
+    </div>
+  </div>
+
+  <!-- DECISION 1 -->
+  <div class="passage" id="p-strategy">
+    <div class="passage-header">
+      <div class="passage-icon">⚑</div>
+      <div class="passage-meta">
+        <div class="passage-title">Decision Point 1 — Your Approach</div>
+        <div class="passage-tag">Hub World &middot; Strategy</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>Oxide's condition is simple: collect <strong>four trophies</strong> from the hub worlds, then face him at Oxide Station. Nothing more is required. Minimum entry. Maximum risk.</p>
+      <p>But scattered across every track are <em>relics</em>, <em>CTR tokens</em>, and hidden time trials — training tools left by a generation of racers who came before you. The veterans who used them weren't slower for it.</p>
+      <p>You glance at the map. The trophy route is clean. Fast. You could be at Oxide's door within hours. But the relic pads glow in the corner of your vision like a question you keep not answering.</p>
+      <p><em>What kind of racer do you want to be when you cross that finish line?</em></p>
+    </div>
+    <div class="choices">
+      <div class="choice-label">Choose your path</div>
+      <button class="choice-btn" onclick="go('p-fast-lane')">Race fast — grab the four trophies and face Oxide now</button>
+      <button class="choice-btn" onclick="go('p-completionist')">Go full completionist — master every challenge first</button>
+    </div>
+  </div>
+
+  <!-- ═══ FAST LANE BRANCH ═══ -->
+
+  <div class="passage" id="p-fast-lane">
+    <div class="passage-header">
+      <div class="passage-icon">🏆</div>
+      <div class="passage-meta">
+        <div class="passage-title">Trophy Focus — The Fast Lane</div>
+        <div class="passage-tag">Gem Cup &middot; N. Sanity Beach</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You tear through N. Sanity Beach with tunnel vision. The relic ghosts haunt the side passages — translucent shapes running times you'll never know — but you don't stop. First trophy. Then second. You're locked in.</p>
+      <p>By the time you arrive at <strong>Glacier Park</strong>, you've collected three trophies and Oxide's arena blinks on your map like a heartbeat. One more cup. Then him.</p>
+      <p>At the entrance to the final hub world, a set of <em>relic pads</em> glows beside a crumbling track entrance. They weren't there last season — someone placed them recently. The ghost timer above them reads a time <em>you know you can beat</em>.</p>
+      <p>It would take maybe ten minutes. And something in your hands — a slight tremor on the sharp corners today, nerves you haven't fully shaken — whispers that ten minutes might matter.</p>
+    </div>
+    <div class="choices">
+      <div class="choice-label">What do you do?</div>
+      <button class="choice-btn" onclick="go('p-no-looking-back')">Ignore it — charge straight to the fourth trophy and Oxide</button>
+      <button class="choice-btn" onclick="go('p-detour')">Quick detour — grab the relics before the final race</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-no-looking-back">
+    <div class="passage-header">
+      <div class="passage-icon">🚀</div>
+      <div class="passage-meta">
+        <div class="passage-title">No Looking Back</div>
+        <div class="passage-tag">Glacier Park &middot; Final Trophy</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You shake off the hesitation before it can take root. <em>Earth doesn't have ten minutes to spare.</em> That's what you tell yourself, and you repeat it through every corner of the final cup race.</p>
+      <p>Fourth trophy secured. Oxide's challenge portal opens with a flash of violet light that turns the whole sky electric.</p>
+      <p>You gun the engine and drive straight in — no pause, no prayer, just momentum.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-oxide-unprepared')">Race Nitros Oxide on the Oxide Station track →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-oxide-unprepared">
+    <div class="passage-header">
+      <div class="passage-icon">👾</div>
+      <div class="passage-meta">
+        <div class="passage-title">Final Race — Oxide Station</div>
+        <div class="passage-tag">Boss Race &middot; Nitros Oxide</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>Oxide's circuit is everything the briefings warned and worse. Anti-gravity banks. Plasma beams. A track surface slicker than polished glass under alien floodlights.</p>
+      <p>The race begins and Oxide is <em>fast</em>. Not competitively fast. Unsettlingly fast — like watching a machine that has studied you for years finally perform.</p>
+      <p>You hold your own through lap one. Lap two you find rhythm. But the precision corners — the ones that require muscle memory your fingers don't quite have today — cost you fractions of seconds that pile up.</p>
+      <p>Final lap. Final straight. Oxide is two kart-lengths ahead. You power-slide through the last bend with everything you have — a desperate, ugly, perfect slide — and you cross the finish line <strong>half a kart-length ahead</strong>.</p>
+      <p>The crowd erupts. Oxide sputters. His saucer retreats into the stars.</p>
+      <p>You sit in your kart for a long moment, hands still on the wheel, shaking. You won. You really, barely, unmistakably <em>won</em>.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-A')">See your ending →</button>
+    </div>
+  </div>
+
+  <!-- DETOUR SUB-BRANCH -->
+  <div class="passage" id="p-detour">
+    <div class="passage-header">
+      <div class="passage-icon">⏱</div>
+      <div class="passage-meta">
+        <div class="passage-title">Quick Relic Run</div>
+        <div class="passage-tag">Side Challenge &middot; Glacier Park</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You swing off the main route and hit the relic pad. A translucent ghost racer shimmers to life ahead of you — someone's best time, preserved in light.</p>
+      <p>The track is tighter than anything in the cup races. Low ceiling. Sharp chicanes. You have to <em>commit</em> to each corner before you can see what's coming. It teaches you something: trust.</p>
+      <p>Two relics. Three. You snag a <strong>Platinum Relic</strong> on the final section — a time you didn't know you were capable of. When the track spits you back out near the trophy race, your hands have stopped shaking.</p>
+    </div>
+    <div class="choices">
+      <div class="choice-label">What next?</div>
+      <button class="choice-btn" onclick="go('p-detour-keep-training')">Use this momentum — keep training before Oxide</button>
+      <button class="choice-btn" onclick="go('p-detour-go-now')">Warmed up enough — head straight to Oxide</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-detour-keep-training">
+    <div class="passage-header">
+      <div class="passage-icon">🔥</div>
+      <div class="passage-meta">
+        <div class="passage-title">Decision Point 3 — Sharpen Your Edge</div>
+        <div class="passage-tag">Time Trials &middot; Multiple Tracks</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You spend the next stretch running time trials across tracks you rushed through earlier. Each lap teaches you something: a hidden shortcut, a drift angle that saves a half-second, a boost pad you never knew existed.</p>
+      <p>The other racers watch from the sidelines. Even Coco — never one to hand out compliments — nods in quiet respect after your third ghost defeat.</p>
+      <p>You've beaten three track ghosts. Earned two extra relics. Your kart feels <em>tuned to you</em> in a way it hasn't before.</p>
+      <p>But Oxide's saucer still hangs overhead. Every hour it's there is an hour the planet holds its breath. There's a version of you that could keep training forever. You're not sure that version wins anything that matters.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-ready-now')">You've done enough — challenge Oxide</button>
+      <button class="choice-btn" onclick="go('p-overtraining')">Push harder — grind until you feel truly unbeatable</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-detour-go-now">
+    <div class="passage-header">
+      <div class="passage-icon">👾</div>
+      <div class="passage-meta">
+        <div class="passage-title">Final Race — Oxide Station (Prepared)</div>
+        <div class="passage-tag">Boss Race &middot; Nitros Oxide</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>The portal opens. Oxide grins from behind his visor — six eyes gleaming with contempt.</p>
+      <p>The Platinum Relic run is still in your hands. You can feel it: a new sharpness in your inputs, a willingness to trust the corner before you see it.</p>
+      <p>The race is brutal and it is <em>earned</em>. Oxide pushes back on lap three, unleashing a burst of alien speed you weren't expecting. But the relic run taught you to commit — and when you commit to the final power slide, it lands perfectly.</p>
+      <p><strong>You cross the line. Champion.</strong></p>
+      <p>Not by luck. Not by a hair. By exactly the ten minutes you chose to invest.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-B')">See your ending →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-ready-now">
+    <div class="passage-header">
+      <div class="passage-icon">👾</div>
+      <div class="passage-meta">
+        <div class="passage-title">Final Race — Oxide Station (Sharpened)</div>
+        <div class="passage-tag">Boss Race &middot; Nitros Oxide</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You enter Oxide's portal with your skills honed and your head clear. Oxide sneers. He underestimates you. <em>That is his mistake.</em></p>
+      <p>You read every corner before it arrives. When Oxide unleashes his alien boost on lap two, you've already drafted into position to counter it. Lap three. Final straight. Three kart-lengths ahead.</p>
+      <p>Oxide screams in fury. You cross the line. <strong>Earth is saved.</strong></p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-C')">See your ending →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-overtraining">
+    <div class="passage-header">
+      <div class="passage-icon">⚠</div>
+      <div class="passage-meta">
+        <div class="passage-title">Too Much of a Good Thing</div>
+        <div class="passage-tag">Late Training &middot; Fatigue</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>Hours blur. Laps blur. The ghost times keep getting shorter by milliseconds — fractions so small they don't exist in any real race, only in the obsessive arithmetic of a mind that won't stop.</p>
+      <p>When you finally step through Oxide's portal, your wrists ache and your eyes are dry. The race begins. You're technically precise — correct on every corner — but the <em>instinct</em> is gone, replaced by calculation. Racing by algorithm.</p>
+      <p>You win. Oxide retreats. Earth survives.</p>
+      <p>Standing on the podium, confetti falling, crowds cheering — you feel nothing but the deep animal desire to lie down somewhere dark and quiet. You earned this the wrong way.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-E')">See your ending →</button>
+    </div>
+  </div>
+
+  <!-- ═══ COMPLETIONIST BRANCH ═══ -->
+
+  <div class="passage" id="p-completionist">
+    <div class="passage-header">
+      <div class="passage-icon">🗺</div>
+      <div class="passage-meta">
+        <div class="passage-title">Completionist Route — Every Challenge</div>
+        <div class="passage-tag">Hub World &middot; Deep Dive</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You don't just race. You <em>hunt</em>.</p>
+      <p>Days pass in a blur of relic pads and token challenges. You grind through Papu's Pyramid at dawn. You find a hidden warp room behind a waterfall in Dingo Canyon. You run Cortex Castle backwards — not because it helps, but because now you <em>know</em> it.</p>
+      <p>The other racers are impressed. Some join you for extra laps — even Dingodile, who usually skips warm-ups. Oxide, watching from orbit, appears unsettled. He didn't expect <em>preparation</em>. He expected desperation.</p>
+      <p>After collecting trophies, relics, and a full set of CTR tokens, a new door materializes in the hub world — solid chrome, unmarked, vibrating at a frequency you can feel in your chest. It only opened because <em>you</em> were thorough enough to find it.</p>
+    </div>
+    <div class="choices">
+      <div class="choice-label">What do you do?</div>
+      <button class="choice-btn" onclick="go('p-warp-room')">Enter the secret warp room</button>
+      <button class="choice-btn" onclick="go('p-oxide-veteran')">Skip it — face Oxide now</button>
+    </div>
+  </div>
+
+  <!-- ═══ NEW MORAL CHOICE BRANCH ═══ -->
+  <div class="passage" id="p-warp-room">
+    <div class="passage-header">
+      <div class="passage-icon">🌀</div>
+      <div class="passage-meta">
+        <div class="passage-title">The Secret Warp Room</div>
+        <div class="passage-tag">Hidden Area &middot; Bonus Tracks</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>The warp room hums with strange energy. Three bonus tracks pulse on the teleporters — tracks that don't appear in any standard cup. These are the <em>developer's trials</em>, the gauntlet left for only the most devoted racers.</p>
+      <p>Then you see something you didn't expect: <strong>Crash Bandicoot</strong>, slumped against the far wall, helmet cracked, wrist wrapped in a field bandage. He looks up. His expression shifts between embarrassment and genuine pain.</p>
+      <p><em>"Rough one on the third track,"</em> he says, nodding at his wrist. <em>"Doesn't feel broken. Probably. But I can't steer right now."</em></p>
+      <p>He holds out a data chip. <em>"This is my track map — every shortcut, every boost pad placement, all three circuits. I ran them enough times that I could draw them blind."</em></p>
+      <p>A pause. <em>"You can have it. But if you use my map, you cross that finish line on my work, not yours. Your call."</em></p>
+      <div class="moral-note">⚠ MORAL CHOICE — There is no correct answer. Each path has real consequences.</div>
+    </div>
+    <div class="choices">
+      <div class="choice-label">What do you decide?</div>
+      <button class="choice-btn moral" onclick="go('p-take-map')">Take Crash's map — use every advantage, whatever the cost</button>
+      <button class="choice-btn" onclick="go('p-decline-map')">Decline — run the tracks blind, on your own terms</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-take-map">
+    <div class="passage-header">
+      <div class="passage-icon">📋</div>
+      <div class="passage-meta">
+        <div class="passage-title">The Map</div>
+        <div class="passage-tag">Bonus Tracks &middot; Aided Run</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You take the chip. It's warm from Crash's hand.</p>
+      <p>The bonus tracks fall away beneath your wheels with an ease that feels almost unreal. Every shortcut appears where Crash promised it would. Every boost pad activates exactly as mapped. You finish all three circuits with the fastest times this warp room has ever recorded.</p>
+      <p>It works. It works <em>perfectly</em>.</p>
+      <p>And the entire time, you can't shake the feeling that the ghost in your rearview mirror is Crash — not his injury, but his <em>skill</em>. The work he put in. The laps he ran alone. You collected that work like a relic and put it in your pocket.</p>
+      <p>When you emerge from the warp room, Crash is gone. He left without a word. The data chip sits warm in your palm. Oxide's portal blazes ahead.</p>
+      <p>You have everything you need. Everything — except the certainty that this victory is entirely yours.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-oxide-legendary-aided')">Enter Oxide's portal →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-oxide-legendary-aided">
+    <div class="passage-header">
+      <div class="passage-icon">👾</div>
+      <div class="passage-meta">
+        <div class="passage-title">Final Race — Oxide Station (Aided)</div>
+        <div class="passage-tag">Boss Race &middot; Nitros Oxide</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>The race is everything you prepared for — and everything Crash's map prepared for. You dominate. Oxide barely gets close. It's not even a contest.</p>
+      <p>You cross the finish line. <strong>Earth is saved.</strong> The crowd erupts. Your name echoes across the planet.</p>
+      <p>In the chaos of the celebration, you scan the crowd for Crash. You don't find him. Later, someone tells you he watched the finish from a screen in the medical bay — wrist elevated, alone.</p>
+      <p>You stood on the podium. You held the trophy. And somewhere behind the pride, a small, stubborn question refuses to quiet itself: <em>would you have crossed that line without him?</em></p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-G')">See your ending →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-decline-map">
+    <div class="passage-header">
+      <div class="passage-icon">🤝</div>
+      <div class="passage-meta">
+        <div class="passage-title">On Your Own Terms</div>
+        <div class="passage-tag">Bonus Tracks &middot; Unaided Run</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You shake your head. <em>"Keep it,"</em> you say. <em>"You earned those shortcuts. They're yours."</em></p>
+      <p>Crash looks at you for a long moment. Something in his expression shifts — not quite respect, not quite relief. Something in between.</p>
+      <p>The bonus tracks nearly break you. The first circuit has a corner you take wrong <em>six times</em> before you find the angle. The second has a section where the boost pads are invisible until you've driven over them once — and the penalty for missing them is brutal.</p>
+      <p>But by the third circuit, you know these tracks the way you know your own name. You didn't borrow that knowledge. It's <em>yours</em>.</p>
+      <p>When the warp room glows gold, you step out to find Crash waiting. His expression is unreadable — until he holds out his fist for a bump.</p>
+      <p>Oxide's portal blazes. You're ready. <em>Really</em> ready.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-true-arena')">Continue to the True Arena →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-true-arena">
+    <div class="passage-header">
+      <div class="passage-icon">⚡</div>
+      <div class="passage-meta">
+        <div class="passage-title">The True Arena</div>
+        <div class="passage-tag">Hidden Challenge &middot; Final Test</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>A final door at the back of the warp room. No lock — it opens when you touch it, as if it was waiting for <em>this exact racer</em>.</p>
+      <p>Inside: a single track, unmarked, unlit except for the glow of the starting line. No timer. No ghost. Just you and a <em>nameless racer</em> in a pitch-black kart that appears from the dark when you take your position.</p>
+      <p>Three laps. The nameless racer matches every move you make. Drafts every drift. Mirrors every boost. It feels less like a race and more like a <em>mirror</em>.</p>
+      <p>On the final corner, instinct takes over completely — a perfect improvised apex, a line nobody taught you and nobody mapped. A fraction of a second.</p>
+      <p>The black kart stops. The arena goes quiet. You exhale — long, slow, shaking.</p>
+      <p>You found the line. You found it <em>yourself</em>.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-oxide-legendary')">Enter Oxide's portal — claim your destiny →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-oxide-legendary">
+    <div class="passage-header">
+      <div class="passage-icon">🌟</div>
+      <div class="passage-meta">
+        <div class="passage-title">Final Race — Oxide Station (Legendary)</div>
+        <div class="passage-tag">Boss Race &middot; Nitros Oxide</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>The portal opens onto Oxide's station — gleaming chrome, crackling plasma walls, the hum of alien engines that vibrate in your teeth.</p>
+      <p>Oxide takes one look at your kart. His six eyes narrow. He's faced champions. He's never faced <em>this</em>.</p>
+      <p>You race. Every corner is a brushstroke. Every drift is a sentence in a language you invented in that dark arena. The line nobody mapped appears twice — once on lap one, once on lap three where it matters most.</p>
+      <p>Oxide's alien boost fires. He's still two seconds behind.</p>
+      <p>You cross the finish line. The station goes silent. Oxide's saucer hangs motionless. Then, slowly, it turns — and departs without a word.</p>
+      <p><em>No argument. No excuse. Just acknowledgment.</em></p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-F')">See your ending →</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-oxide-veteran">
+    <div class="passage-header">
+      <div class="passage-icon">👾</div>
+      <div class="passage-meta">
+        <div class="passage-title">Final Race — Oxide Station (Veteran)</div>
+        <div class="passage-tag">Boss Race &middot; Nitros Oxide</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>Every track you've mastered has led to this moment. Oxide sneers as your kart lines up on the grid. He clearly underestimates you.</p>
+      <p>That is his mistake.</p>
+      <p>You read every corner before it arrives. Muscle memory handles the plasma banks while your mind stays calm. When Oxide unleashes his alien boost, you've already drafted into position. Lap three. Final straight. <em>Three kart-lengths ahead.</em></p>
+      <p>Oxide screams in fury. You cross the line. <strong>Earth is saved. You are its champion.</strong></p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-D')">See your ending →</button>
+    </div>
+  </div>
+
+  <!-- PERFECTIONIST LOOP -->
+  <div class="passage" id="p-perfection-spiral">
+    <div class="passage-header">
+      <div class="passage-icon">🔁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The Endless Loop</div>
+        <div class="passage-tag">Perfection Spiral</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>Just one more relic. Just one better lap time. Just one more tenth of a second.</p>
+      <p>A week passes. Two. Oxide's portal still glows above the hub world. The other racers stop urging you to go — they've realized words don't reach you anymore. You live on the tracks now. You eat between runs. You dream in split times.</p>
+      <p>Oxide eventually leaves. Not because you beat him — but because he got bored waiting.</p>
+      <p>Earth is saved by default. You're still on track four, shaving milliseconds off a ghost time that improves every lap and never reaches zero.</p>
+      <p>The other racers wave goodbye from the hub world. You don't notice. You're already lining up for another run.</p>
+    </div>
+    <div class="choices">
+      <button class="choice-btn" onclick="go('p-end-H')">See your ending →</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════ ENDINGS ═══ -->
+
+  <div class="passage" id="p-end-A">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending A</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>The world erupts in celebration. Streamers fall. Crowds cheer. Oxide's saucer retreats into the stars like a bad memory.</p>
+      <p>You stand on the podium, trophy in hand. Your eyes drift to the hub worlds — the relic pads still glowing in the distance, the token challenges still unclaimed, the ghost timers still running without you.</p>
+      <p>The game isn't finished. <em>You</em> aren't finished. But the planet is safe.</p>
+      <p>And sometimes — not always, but sometimes — that's enough.</p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">A</span>
+      <div class="ending-name">Hollow Victory</div>
+      <div class="ending-desc">You saved the Earth, but you know the full story wasn't told. The relics and tokens remain, waiting. Maybe someday you'll go back — and finish what you started.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-end-B">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending B</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>The crowd goes wild. You climbed into that final race sharper than you were an hour ago — and it made exactly the difference you hoped it would.</p>
+      <p>Oxide doesn't stay to argue. He's never lost by this margin before. He'll be back, you think — and when he is, you'll be ready. You'll always make time to be ready.</p>
+      <p>That's the lesson the relic pad taught you. Ten minutes, invested wisely, can change everything.</p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">B</span>
+      <div class="ending-name">Narrow Champion</div>
+      <div class="ending-desc">You detoured just enough to sharpen your edge and crossed the line by the skin of your teeth. A victory built from one smart, last-minute choice.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-end-C">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending C</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>When the celebration dies down, the other racers tell the story of how you beat Oxide. They talk about the relics, the time trials, the dawn laps nobody asked you to run.</p>
+      <p>You didn't just win. You <em>mastered</em> it. Every corner, every shortcut, every invisible boost pad memorized on your own terms. Earth was never truly at risk — because you were always going to be exactly ready enough.</p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">C</span>
+      <div class="ending-name">True Champion</div>
+      <div class="ending-desc">You trained until you were ready — not until you were perfect. You knew when to stop, and that judgment carried you across the finish line.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-end-D">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending D</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>The win is decisive. Clean. Almost clinical. Every track you explored, every token you chased, every relic you ran — it all paid out in the clearest way: Oxide never had a chance.</p>
+      <p>Standing on the podium, you feel the weight of what you built. Not just a racing record. A <em>legacy of preparation</em>. The hub world will remember you as the racer who showed up complete.</p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">D</span>
+      <div class="ending-name">Completionist Conqueror</div>
+      <div class="ending-desc">You finished what the game was truly asking. Every challenge met. Every track mastered. Oxide never stood a chance — and deep down, he knew it.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-end-E">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending E</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>You win. Oxide retreats. Earth is safe. All the right outcomes, delivered by all the wrong methods.</p>
+      <p>Standing on the podium, all you feel is the ache in your hands and a deep, animal desire to never see a racetrack again. You hang up your helmet for a month. When you come back, the tracks feel new again — the joy restored by absence.</p>
+      <p>Maybe that's the real lesson. The finish line only means something if you were still enjoying the race.</p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">E</span>
+      <div class="ending-name">Burnout</div>
+      <div class="ending-desc">You over-prepared until the joy drained away. Victory tasted like nothing. Sometimes knowing when to stop is the hardest skill of all — and the most important one.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+  <div class="passage" id="p-end-F">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending F</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>They will tell this story for generations. Not just that you beat Oxide — but <em>how</em>. The hidden door. The nameless arena. The impossible choice you faced and answered with integrity. The line nobody taught you.</p>
+      <p>Crash hangs a banner in the hub world. <em>"Earth's Racer."</em> No name. Just the legend.</p>
+      <p>Oxide's broadcast frequency, still active, transmits one final message across the galaxy:</p>
+      <p><strong>"This planet is not to be touched."</strong></p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">F</span>
+      <div class="ending-name">Legend of Earth</div>
+      <div class="ending-desc">The rarest ending. You found the hidden path, kept your integrity, conquered the secret arena, and achieved something no alien expected — a racer who transcended the game itself.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+  <!-- NEW ENDING G: Aided Victory -->
+  <div class="passage" id="p-end-G">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending G — New</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>Earth is saved. You are its champion. The crowds don't know what it cost — and maybe that's fine. Maybe the crowds don't need to know everything.</p>
+      <p>But you do. You sit with that knowledge on the drive home. Crash's map. Crash's shortcuts. <em>Crash's victory</em>, worn on your chest like a medal that fits just slightly wrong.</p>
+      <p>Weeks later, you track him down. You don't know what you'll say when you find him. You figure you'll know when the moment comes. You always do.</p>
+      <p>You knock. He opens the door. You hold up two helmets.</p>
+      <p><em>"I owe you a race. A real one."</em></p>
+      <p>He grins. <em>"I know."</em></p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">G</span>
+      <div class="ending-name">The Borrowed Victory</div>
+      <div class="ending-desc">You saved the world using someone else's work — and you knew it. The win was real. So was the debt. What you do with that knowledge defines you more than the race ever could.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+  <!-- NEW ENDING H: Perfectionist drift -->
+  <div class="passage" id="p-end-H">
+    <div class="passage-header">
+      <div class="passage-icon">🏁</div>
+      <div class="passage-meta">
+        <div class="passage-title">The End</div>
+        <div class="passage-tag">Ending H — New</div>
+      </div>
+    </div>
+    <div class="passage-body">
+      <p>Earth is saved by absence. Oxide left. The planet exhaled. Life went on.</p>
+      <p>You're still here. Still running. Not because you have to — you haven't needed to for weeks. But because the tracks are quiet now, and the ghost times are honest, and the milliseconds don't lie.</p>
+      <p>Nobody watches. Nobody celebrates. You cross your own finish line — a time nobody will ever verify — and you sit in your kart in the empty hub world as the sky turns purple and the stars come out.</p>
+      <p>You were never racing Oxide, you realize. You were racing <em>yourself</em>. You always were.</p>
+      <p>You never caught up. But you got close enough to see the shape of what you could be.</p>
+      <p>That might be enough. You think about that for a while.</p>
+    </div>
+    <div class="ending-card">
+      <span class="ending-letter">H</span>
+      <div class="ending-name">The Endless Challenger</div>
+      <div class="ending-desc">You never raced Oxide — but you raced yourself, every lap, long after anyone was watching. Perfection is a horizon. You chose to keep driving toward it anyway.</div>
+      <button class="restart-btn" onclick="restart()">▶ RACE AGAIN</button>
+    </div>
+  </div>
+
+</div><!-- end #app -->
+
+<script>
+  const passages = document.querySelectorAll('.passage');
+  const progressFill = document.getElementById('progress-fill');
+  const breadcrumb = document.getElementById('breadcrumb');
+
+  const meta = {
+    'p-start':              { progress: 5,  crumb: 'HUB WORLD › OPENING' },
+    'p-strategy':           { progress: 12, crumb: 'HUB WORLD › STRATEGY' },
+    'p-fast-lane':          { progress: 22, crumb: 'GEM CUP › N. SANITY BEACH' },
+    'p-no-looking-back':    { progress: 35, crumb: 'GLACIER PARK › FINAL TROPHY' },
+    'p-oxide-unprepared':   { progress: 80, crumb: 'BOSS RACE › OXIDE STATION' },
+    'p-detour':             { progress: 38, crumb: 'SIDE CHALLENGE › GLACIER PARK' },
+    'p-detour-keep-training': { progress: 50, crumb: 'TIME TRIALS › MULTIPLE TRACKS' },
+    'p-detour-go-now':      { progress: 80, crumb: 'BOSS RACE › OXIDE STATION' },
+    'p-ready-now':          { progress: 80, crumb: 'BOSS RACE › OXIDE STATION' },
+    'p-overtraining':       { progress: 72, crumb: 'LATE TRAINING › FATIGUE' },
+    'p-completionist':      { progress: 25, crumb: 'HUB WORLD › DEEP DIVE' },
+    'p-warp-room':          { progress: 55, crumb: 'HIDDEN AREA › WARP ROOM' },
+    'p-take-map':           { progress: 65, crumb: 'BONUS TRACKS › AIDED RUN' },
+    'p-oxide-legendary-aided': { progress: 85, crumb: 'BOSS RACE › OXIDE STATION' },
+    'p-decline-map':        { progress: 65, crumb: 'BONUS TRACKS › UNAIDED RUN' },
+    'p-true-arena':         { progress: 75, crumb: 'HIDDEN CHALLENGE › FINAL TEST' },
+    'p-oxide-legendary':    { progress: 88, crumb: 'BOSS RACE › OXIDE STATION' },
+    'p-oxide-veteran':      { progress: 80, crumb: 'BOSS RACE › OXIDE STATION' },
+    'p-perfection-spiral':  { progress: 70, crumb: 'PERFECTION SPIRAL' },
+    'p-end-A': { progress: 100, crumb: 'ENDING A — HOLLOW VICTORY' },
+    'p-end-B': { progress: 100, crumb: 'ENDING B — NARROW CHAMPION' },
+    'p-end-C': { progress: 100, crumb: 'ENDING C — TRUE CHAMPION' },
+    'p-end-D': { progress: 100, crumb: 'ENDING D — COMPLETIONIST CONQUEROR' },
+    'p-end-E': { progress: 100, crumb: 'ENDING E — BURNOUT' },
+    'p-end-F': { progress: 100, crumb: 'ENDING F — LEGEND OF EARTH' },
+    'p-end-G': { progress: 100, crumb: 'ENDING G — THE BORROWED VICTORY' },
+    'p-end-H': { progress: 100, crumb: 'ENDING H — THE ENDLESS CHALLENGER' },
+  };
+
+  function go(id) {
+    passages.forEach(p => p.classList.remove('active'));
+    const target = document.getElementById(id);
+    if (target) {
+      target.classList.add('active');
+      const m = meta[id];
+      if (m) {
+        progressFill.style.width = m.progress + '%';
+        breadcrumb.textContent = m.crumb;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  function restart() {
+    go('p-start');
+  }
+</script>
+</body>
+</html>
